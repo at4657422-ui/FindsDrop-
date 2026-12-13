@@ -1,0 +1,53 @@
+<!DOCTYPE html><html lang="hi"><head><meta charset="utf-8"><meta name="robots" content="noindex,nofollow"><title>FindsDrop Admin</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:#0e0e15;color:#f4f4fb;padding:16px;max-width:760px;margin:auto}
+h1{margin:6px 0 2px}small,.mu{color:#a0a0b8}.cd{background:#1a1a25;border:1px solid #2a2a3a;border-radius:16px;padding:14px;margin:12px 0}
+input,select{width:100%;padding:12px;margin:5px 0;border-radius:10px;border:1px solid #33334a;background:#0e0e15;color:#fff;font-size:15px}
+button{border:0;border-radius:999px;padding:11px 16px;font-weight:700;cursor:pointer;background:#8b5cf6;color:#fff;margin:4px 4px 4px 0}button.g{background:#2a2a3a}button.r{background:#be123c}
+.row{display:flex;gap:10px;align-items:center;border-top:1px solid #2a2a3a;padding:10px 0;flex-wrap:wrap}.row b{flex:1;min-width:150px}
+#msg{position:sticky;top:0;padding:10px;border-radius:10px;background:#16a34a;display:none;margin:6px 0}#msg.e{background:#be123c}
+</style></head><body>
+<h1>FindsDrop Admin</h1><small>Only you can publish: changes need your GitHub token.</small><div id="msg"></div>
+<div class="cd" id="cfg"><b>1. GitHub connect (one time)</b>
+<input id="repo" placeholder="username/repo  (e.g. rahul/finds)"><input id="br" placeholder="branch (default: main)">
+<input id="tk" type="password" placeholder="GitHub token (fine-grained, Contents: Read and write)">
+<button id="con">Connect &amp; load products</button><div><small>Token is saved only in this browser. Never share it with anyone.</small></div></div>
+<div id="main" style="display:none">
+<div class="cd"><b>Settings</b><input id="ig" placeholder="Instagram username (no @)"><input id="wa" placeholder="WhatsApp/Telegram channel link (https://…)"></div>
+<div class="cd"><b id="ft">Add product</b>
+<input id="u" placeholder="Affiliate link (https://…)"><input id="t" placeholder="Product title"><input id="pr" type="number" placeholder="Price ₹"><input id="mrp" type="number" placeholder="MRP ₹ (optional)"><input id="c" placeholder="Category (Fashion, Gadgets…)"><input id="im" placeholder="Image URL (https://…) — or choose a file below"><input id="fl" type="file" accept="image/*">
+<button id="sv">Save product</button><button class="g" id="cl">Clear</button></div>
+<div class="cd"><b>Products</b> <span class="mu" id="cn"></span><div id="ls"></div></div>
+<div class="cd"><button id="pub">🚀 Publish to live site</button><button class="g" id="dl">Download products.json</button><div><small>After publishing, the site updates in about a minute.</small></div></div></div>
+<script>
+const $=s=>document.getElementById(s);let D={s:{},p:[]},sha=null,eid=null;
+const L=k=>localStorage.getItem(k)||'';const msg=(t,e)=>{const m=$('msg');m.textContent=t;m.className=e?'e':'';m.style.display='block';clearTimeout(msg.t);msg.t=setTimeout(()=>m.style.display='none',6000)};
+$('repo').value=L('fd_repo');$('br').value=L('fd_br');$('tk').value=L('fd_tk');
+const api=p=>`https://api.github.com/repos/${$('repo').value.trim()}/contents/${p}`;
+const hd=()=>({Authorization:'Bearer '+$('tk').value.trim(),Accept:'application/vnd.github+json'});
+const b64=s=>btoa(unescape(encodeURIComponent(s)));
+const safe=u=>/^https:\/\//.test(u||'');
+async function load(){const br=$('br').value.trim()||'main';const r=await fetch(api('products.json')+'?ref='+br,{headers:hd()});if(!r.ok)throw new Error('Load failed ('+r.status+'). Check repo/token.');const j=await r.json();sha=j.sha;D=JSON.parse(decodeURIComponent(escape(atob(j.content.replace(/\n/g,'')))));D.s=D.s||{};D.p=D.p||[];}
+$('con').onclick=async()=>{try{['repo','br','tk'].forEach(k=>localStorage.setItem('fd_'+k,$(k).value.trim()));await load();$('main').style.display='block';$('ig').value=D.s.ig||'';$('wa').value=D.s.wa||'';draw();msg('Connected ✓')}catch(e){msg(e.message,1)}};
+function draw(){$('cn').textContent='('+D.p.length+')';const base=location.href.replace(/admin\.html.*$/,'');
+ $('ls').innerHTML='';D.p.forEach(p=>{const r=document.createElement('div');r.className='row';const b=document.createElement('b');b.textContent=(p.e||'')+' '+p.t+' — ₹'+p.pr;r.append(b);
+ const mk=(t,f,c)=>{const x=document.createElement('button');x.textContent=t;x.className=c||'g';x.onclick=f;r.append(x)};
+ mk('Edit',()=>{eid=p.id;$('ft').textContent='Edit product';$('u').value=p.u||'';$('t').value=p.t;$('pr').value=p.pr;$('mrp').value=p.mrp||'';$('c').value=p.c;$('im').value=p.img||'';scrollTo(0,0)});
+ mk('Copy link',async()=>{try{await navigator.clipboard.writeText(base+'#p-'+p.id);msg('Direct link copied')}catch(e){prompt('Copy:',base+'#p-'+p.id)}});
+ mk('Delete',()=>{if(confirm('Delete?')){D.p=D.p.filter(x=>x!==p);draw()}},'r');$('ls').append(r)})}
+function clr(){eid=null;$('ft').textContent='Add product';['u','t','pr','mrp','c','im','fl'].forEach(i=>$(i).value='')}
+$('cl').onclick=clr;
+$('sv').onclick=async()=>{try{const u=$('u').value.trim();if(!safe(u))throw new Error('Affiliate link must start with https://');if(!$('t').value.trim()||!$('pr').value||!$('c').value.trim())throw new Error('Title, price, category needed');
+ let img=$('im').value.trim();const f=$('fl').files[0];
+ if(f){if(f.size>3e6)throw new Error('Image over 3 MB');const data=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result.split(',')[1]);fr.readAsDataURL(f)});const name='images/'+Date.now()+'-'+f.name.replace(/[^\w.]/g,'_');
+  const r=await fetch(api(name),{method:'PUT',headers:hd(),body:JSON.stringify({message:'add image',content:data,branch:$('br').value.trim()||'main'})});if(!r.ok)throw new Error('Image upload failed');img=name}
+ if(img&&!safe(img)&&!img.startsWith('images/'))throw new Error('Image URL must start with https://');
+ if(D.p.length&&D.p.every(x=>/^d\d/.test(x.id)))D.p=[];
+ const o=eid?D.p.find(x=>x.id===eid):{id:'p'+Date.now().toString(36)};Object.assign(o,{u,t:$('t').value.trim(),pr:+$('pr').value,mrp:+$('mrp').value||0,c:$('c').value.trim()});if(img)o.img=img;if(!eid)D.p.unshift(o);
+ clr();draw();msg('Saved locally — now press Publish')}catch(e){msg(e.message,1)}};
+$('pub').onclick=async()=>{try{D.s.ig=$('ig').value.replace('@','').trim();D.s.wa=safe($('wa').value.trim())?$('wa').value.trim():'';await load2();}catch(e){msg(e.message,1)}};
+async function load2(){const br=$('br').value.trim()||'main';const cur=await fetch(api('products.json')+'?ref='+br,{headers:hd()});sha=cur.ok?(await cur.json()).sha:null;
+ const r=await fetch(api('products.json'),{method:'PUT',headers:hd(),body:JSON.stringify({message:'update products',content:b64(JSON.stringify(D,null,1)),sha,branch:br})});if(!r.ok)throw new Error('Publish failed ('+r.status+')');msg('Published ✓ Live in ~1 min')}
+$('dl').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(D,null,1)],{type:'application/json'}));a.download='products.json';a.click()};
+</script></body></html>
